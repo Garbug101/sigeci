@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planificador de Turnos — Hospital</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --bg:        #f4f6f9;
+  --panel-bg:  #1a2035;
+  --panel-2:   #222b42;
+  --panel-3:   #2a3550;
+  --surface:   #ffffff;
+  --border:    #dde3ec;
+  --border-l:  #edf0f5;
+  --text:      #1a2035;
+  --text-inv:  #e8edf5;
+  --muted:     #64748b;
+  --muted-inv: #8a99b8;
+  --m:         #1a7abf;
+  --m-bg:      rgba(26,122,191,0.10);
+  --t:         #c2410c;
+  --t-bg:      rgba(194,65,12,0.10);
+  --d-bg:      #e8faf0;
+  --d-text:    #15803d;
+  --we-bg:     #f0f4f8;
+  --accent:    #4f9cf9;
+  --radius:    10px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ═══════════════════════════════════════════
+   TOP BAR
+═══════════════════════════════════════════ */
+.topbar {
+  background: var(--panel-bg);
+  color: var(--text-inv);
+  padding: 0 2rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.18);
+}
+.topbar-brand {
+  font-family: 'Lora', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex; align-items: center; gap: 0.6rem;
+}
+.topbar-brand .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #7ec8e3);
+  display: inline-block;
+}
+.topbar-actions { display: flex; gap: 0.6rem; align-items: center; }
+.btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s;
+  font-weight: 500;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: #3b8ae0; transform: translateY(-1px); }
+.btn-ghost {
+  background: rgba(255,255,255,0.08);
+  color: var(--text-inv);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.btn-ghost:hover { background: rgba(255,255,255,0.14); }
+
+/* ═══════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════ */
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ═══════════════════════════════════════════
+   LEFT PANEL — CONFIG
+═══════════════════════════════════════════ */
+.config-panel {
+  width: 300px;
+  min-width: 300px;
+  background: var(--panel-bg);
+  color: var(--text-inv);
+  overflow-y: auto;
+  padding: 1.5rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  border-right: 1px solid rgba(255,255,255,0.05);
+}
+
+.cfg-section {
+  background: var(--panel-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.cfg-section-title {
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding: 0.7rem 1rem 0.5rem;
+  background: var(--panel-3);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  font-weight: 500;
+}
+.cfg-body { padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+
+.cfg-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.cfg-label {
+  font-size: 0.6rem;
+  color: var(--muted-inv);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cfg-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+  color: var(--text-inv);
+  padding: 0.45rem 0.7rem;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  width: 100%;
+}
+.cfg-input:focus {
+  border-color: var(--accent);
+  background: rgba(79,156,249,0.08);
+}
+.cfg-input-row { display: flex; gap: 0.5rem; }
+.cfg-input-row .cfg-input { flex: 1; }
+
+/* Nurse list */
+.nurse-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.nurse-row {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: rgba(255,255,255,0.04);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.nurse-color-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  flex-shrink: 0;
+}
+.nurse-name-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.7rem;
+  background: transparent;
+  border: none;
+  color: var(--text-inv);
+  outline: none;
+  flex: 1;
+  min-width: 0;
+}
+.nurse-shift-select {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.6rem;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 4px;
+  color: var(--text-inv);
+  padding: 0.2rem 0.3rem;
+  outline: none;
+  cursor: pointer;
+}
+.nurse-offset-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 4px;
+  color: var(--muted-inv);
+  padding: 0.2rem 0.3rem;
+  outline: none;
+  width: 36px;
+  text-align: center;
+}
+.nurse-remove {
+  background: none; border: none; cursor: pointer;
+  color: rgba(255,255,255,0.25); font-size: 1rem;
+  line-height: 1; padding: 0 0.1rem;
+  transition: color 0.15s;
+}
+.nurse-remove:hover { color: #ef4444; }
+.btn-add-nurse {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  background: rgba(79,156,249,0.12);
+  border: 1px dashed rgba(79,156,249,0.3);
+  border-radius: 6px;
+  color: var(--accent);
+  padding: 0.4rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+}
+.btn-add-nurse:hover { background: rgba(79,156,249,0.2); }
+
+/* Shift config rows */
+.shift-cfg-row {
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.shift-badge {
+  font-size: 0.6rem; font-weight: 600;
+  padding: 0.2rem 0.5rem; border-radius: 4px;
+  min-width: 28px; text-align: center;
+}
+.sb-m { background: var(--m-bg); color: var(--m); border: 1px solid rgba(26,122,191,0.3); }
+.sb-t { background: var(--t-bg); color: var(--t); border: 1px solid rgba(194,65,12,0.3); }
+
+/* Year / target */
+.cfg-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+
+/* ═══════════════════════════════════════════
+   RIGHT — CALENDAR
+═══════════════════════════════════════════ */
+.calendar-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem;
+  min-width: 0;
+}
+
+/* Empty state */
+.empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  height: 60vh; gap: 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+.empty-icon { font-size: 3rem; opacity: 0.25; }
+.empty-state p { font-size: 0.75rem; max-width: 300px; line-height: 1.6; }
+
+/* Calendar header */
+.cal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.8rem;
+}
+.cal-title {
+  font-family: 'Lora', serif;
+  font-size: 1.4rem; font-weight: 700; color: var(--text);
+}
+.cal-legend {
+  display: flex; gap: 1rem; flex-wrap: wrap;
+}
+.leg-item {
+  display: flex; align-items: center; gap: 0.35rem;
+  font-size: 0.6rem; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted);
+}
+.leg-box { width: 20px; height: 12px; border-radius: 3px; }
+.lb-m { background: var(--m-bg); border: 1px solid var(--m); }
+.lb-t { background: var(--t-bg); border: 1px solid var(--t); }
+.lb-d { background: var(--d-bg); border: 1px solid var(--d-text); }
+
+/* Month blocks */
+.month-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  margin-bottom: 1.8rem;
+}
+.month-hdr {
+  padding: 0.75rem 1.2rem;
+  background: linear-gradient(90deg, rgba(26,122,191,0.05), rgba(194,65,12,0.03));
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.month-name {
+  font-family: 'Lora', serif;
+  font-size: 1rem; font-weight: 700; color: var(--text);
+}
+.month-meta { font-size: 0.58rem; color: var(--muted); text-align: right; line-height: 1.7; }
+
+.tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.cal-tbl {
+  border-collapse: collapse;
+  font-size: 0.63rem;
+  table-layout: fixed;
+}
+.col-nurse { width: 46px; min-width: 46px; }
+.col-day   { width: 30px; min-width: 30px; }
+
+.cal-tbl thead tr.row-num th {
+  padding: 0.4rem 0.1rem 0.1rem;
+  text-align: center; font-weight: 600; font-size: 0.62rem;
+  color: var(--text); background: rgba(0,0,0,0.013);
+  border-bottom: none;
+}
+.cal-tbl thead tr.row-num th.nurse-th {
+  text-align: left; padding-left: 0.6rem;
+  font-size: 0.53rem; color: var(--muted);
+  border-right: 1px solid var(--border);
+}
+.cal-tbl thead tr.row-dow th {
+  padding: 0.05rem 0.1rem 0.38rem;
+  text-align: center; font-size: 0.5rem; font-weight: 400;
+  color: var(--muted); border-bottom: 2px solid var(--border);
+  background: rgba(0,0,0,0.013);
+}
+.cal-tbl thead tr.row-dow th.nurse-th { border-right: 1px solid var(--border); }
+.we-hdr { color: #94a3b8 !important; background: var(--we-bg) !important; }
+
+.cal-tbl tbody tr { border-bottom: 1px solid var(--border-l); }
+.cal-tbl tbody tr:last-child { border-bottom: none; }
+.cal-tbl tbody tr:hover { background: rgba(0,0,0,0.016); }
+
+.cell-nurse {
+  padding: 0.3rem 0.3rem 0.3rem 0.6rem;
+  font-weight: 500; font-size: 0.6rem; color: var(--muted);
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+  background: rgba(0,0,0,0.01);
+  vertical-align: middle;
+}
+.cell-shift {
+  text-align: center; padding: 0.28rem 0.05rem;
+  font-weight: 500; font-size: 0.6rem;
+  vertical-align: middle;
+  border-left: 1px solid rgba(0,0,0,0.035);
+}
+.s-M { background: var(--m-bg); color: var(--m); }
+.s-T { background: var(--t-bg); color: var(--t); }
+.s-D { background: var(--d-bg); color: var(--d-text); }
+.we-cell { filter: brightness(0.955); }
+
+.row-cov td {
+  padding: 0.2rem 0.05rem; text-align: center; font-size: 0.5rem;
+  border-top: 2px solid var(--border);
+  background: rgba(0,0,0,0.013);
+  vertical-align: middle; line-height: 1.3;
+}
+.row-cov .cell-nurse {
+  font-size: 0.52rem; color: var(--muted);
+  border-top: 2px solid var(--border);
+}
+.cov-ok   { color: var(--d-text); font-weight: 600; }
+.cov-warn { color: var(--t); }
+.cov-err  { color: #ef4444; font-weight: 600; }
+
+.month-footer {
+  display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap;
+  padding: 0.55rem 1rem;
+  background: rgba(0,0,0,0.022);
+  border-top: 1px solid var(--border);
+  font-size: 0.58rem; color: var(--muted);
+}
+.sum-m { color: var(--m); font-weight: 500; }
+.sum-t { color: var(--t); font-weight: 500; }
+.sum-d { color: var(--d-text); font-weight: 500; }
+
+/* Annual stats */
+.annual-wrap { margin-top: 0.5rem; }
+.annual-title {
+  font-family: 'Lora', serif; font-size: 0.95rem; font-weight: 700;
+  color: var(--text); margin-bottom: 0.8rem; text-align: center;
+}
+.annual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.7rem;
+}
+.nurse-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.75rem 0.5rem; text-align: center;
+}
+.nc-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  margin: 0 auto 0.4rem;
+}
+.nc-name {
+  font-family: 'Lora', serif; font-size: 0.85rem; font-weight: 700;
+  margin-bottom: 0.35rem; color: var(--text);
+}
+.nc-row { font-size: 0.58rem; margin: 0.12rem 0; color: var(--muted); }
+.nc-row span { font-weight: 600; }
+.v-m { color: var(--m); }
+.v-t { color: var(--t); }
+.v-d { color: var(--d-text); }
+
+/* coverage summary banner */
+.cov-banner {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem 1.5rem; margin-bottom: 1.5rem;
+  display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center;
+  font-size: 0.62rem;
+}
+.cov-stat { text-align: center; }
+.cov-stat-num { font-family: 'Lora', serif; font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.cov-stat-lbl { color: var(--muted); margin-top: 0.2rem; font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .config-panel { width: 260px; min-width: 260px; }
+  .calendar-area { padding: 1rem 0.5rem; }
+}
+@media (max-width: 600px) {
+  .layout { flex-direction: column; }
+  .config-panel { width: 100%; min-width: unset; }
+}
+
+/* Generate button */
+.btn-generate {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
+  background: linear-gradient(135deg, var(--accent), #5bc4e6);
+  color: #fff; border: none; border-radius: 8px;
+  padding: 0.65rem; cursor: pointer;
+  font-weight: 500; width: 100%;
+  transition: all 0.2s; box-shadow: 0 2px 12px rgba(79,156,249,0.3);
+}
+.btn-generate:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 18px rgba(79,156,249,0.45);
+}
+.btn-generate:active { transform: translateY(0); }
+
+/* Tooltip hint */
+.cfg-hint {
+  font-size: 0.55rem; color: var(--muted-inv); line-height: 1.5; opacity: 0.7;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="dot"></span>
+    Planificador de Turnos — Hospital
+  </div>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost" onclick="exportHTML()">⬇ Exportar</button>
+    <button class="btn btn-primary" onclick="generate()">▶ Generar</button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+  <!-- ── CONFIG PANEL ── -->
+  <div class="config-panel">
+
+    <!-- Año y período -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">📅 Período</div>
+      <div class="cfg-body">
+        <div class="cfg-2col">
+          <div class="cfg-field">
+            <label class="cfg-label">Año</label>
+            <input class="cfg-input" id="cfgYear" type="number" value="2026" min="2020" max="2040">
+          </div>
+          <div class="cfg-field">
+            <label class="cfg-label">Mes inicio</label>
+            <select class="cfg-input" id="cfgMonthStart">
+              <option value="0">Enero</option><option value="1">Febrero</option>
+              <option value="2">Marzo</option><option value="3">Abril</option>
+              <option value="4">Mayo</option><option value="5">Junio</option>
+              <option value="6">Julio</option><option value="7">Agosto</option>
+              <option value="8">Septiembre</option><option value="9">Octubre</option>
+              <option value="10">Noviembre</option><option value="11">Diciembre</option>
+            </select>
+          </div>
+        </div>
+        <div class="cfg-2col">
+          <div class="cfg-field">
+            <label class="cfg-label">Mes fin</label>
+            <select class="cfg-input" id="cfgMonthEnd">
+              <option value="0">Enero</option><option value="1">Febrero</option>
+              <option value="2">Marzo</option><option value="3">Abril</option>
+              <option value="4">Mayo</option><option value="5">Junio</option>
+              <option value="6">Julio</option><option value="7">Agosto</option>
+              <option value="8">Septiembre</option><option value="9">Octubre</option>
+              <option value="10">Noviembre</option><option value="11" selected>Diciembre</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Turnos -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">⏰ Turnos</div>
+      <div class="cfg-body">
+        <div class="shift-cfg-row">
+          <span class="shift-badge sb-m">M</span>
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Nombre turno mañana</label>
+            <input class="cfg-input" id="cfgNameM" value="Mañana" style="font-size:0.7rem">
+          </div>
+        </div>
+        <div class="cfg-input-row">
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Hora inicio</label>
+            <input class="cfg-input" id="cfgStartM" type="time" value="06:00">
+          </div>
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Hora fin</label>
+            <input class="cfg-input" id="cfgEndM" type="time" value="14:00">
+          </div>
+        </div>
+        <div class="cfg-field">
+          <label class="cfg-label">Enfermeras por turno mañana</label>
+          <input class="cfg-input" id="cfgNursesM" type="number" value="3" min="1" max="10">
+        </div>
+
+        <div style="height:0.4rem;border-top:1px solid rgba(255,255,255,0.06);margin:0.2rem 0"></div>
+
+        <div class="shift-cfg-row">
+          <span class="shift-badge sb-t">T</span>
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Nombre turno tarde</label>
+            <input class="cfg-input" id="cfgNameT" value="Tarde" style="font-size:0.7rem">
+          </div>
+        </div>
+        <div class="cfg-input-row">
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Hora inicio</label>
+            <input class="cfg-input" id="cfgStartT" type="time" value="14:00">
+          </div>
+          <div class="cfg-field" style="flex:1">
+            <label class="cfg-label">Hora fin</label>
+            <input class="cfg-input" id="cfgEndT" type="time" value="22:00">
+          </div>
+        </div>
+        <div class="cfg-field">
+          <label class="cfg-label">Enfermeras por turno tarde</label>
+          <input class="cfg-input" id="cfgNursesT" type="number" value="3" min="1" max="10">
+        </div>
+      </div>
+    </div>
+
+    <!-- Ciclos -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">🔄 Ciclos de trabajo</div>
+      <div class="cfg-body">
+        <div class="cfg-2col">
+          <div class="cfg-field">
+            <label class="cfg-label">Días trabajo</label>
+            <input class="cfg-input" id="cfgWorkDays" type="number" value="6" min="1" max="14">
+          </div>
+          <div class="cfg-field">
+            <label class="cfg-label">Días descanso</label>
+            <input class="cfg-input" id="cfgRestDays" type="number" value="2" min="1" max="7">
+          </div>
+        </div>
+        <div class="cfg-field">
+          <label class="cfg-label">Objetivo descansos/mes</label>
+          <input class="cfg-input" id="cfgTargetRest" type="number" value="7" min="1" max="15">
+        </div>
+        <p class="cfg-hint">Ciclo: <span id="hintCycle">8</span> días · Descansos est./30d: <span id="hintRest">7.5</span></p>
+      </div>
+    </div>
+
+    <!-- Enfermeras -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">👩‍⚕️ Enfermeras</div>
+      <div class="cfg-body">
+        <p class="cfg-hint" style="margin-bottom:0.3rem">Nombre · Turno inicial · Desfase en ciclo</p>
+        <div class="nurse-list" id="nurseList"></div>
+        <button class="btn-add-nurse" onclick="addNurse()">+ Agregar enfermera</button>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generate()">▶ Generar Planificación</button>
+
+  </div><!-- /config-panel -->
+
+  <!-- ── CALENDAR AREA ── -->
+  <div class="calendar-area" id="calArea">
+    <div class="empty-state">
+      <div class="empty-icon">🗓️</div>
+      <p>Configurá los parámetros en el panel izquierdo y presioná <strong>Generar</strong> para ver la planificación.</p>
+    </div>
+  </div>
+
+</div><!-- /layout -->
+
+<script>
+/* ═══════════════════════════════════════
+   CONSTANTS & STATE
+═══════════════════════════════════════ */
+const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                   'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DAYS_ES   = ['L','M','X','J','V','S','D'];
+
+const NURSE_COLORS = [
+  '#4f9cf9','#e07b39','#4aab6d','#c45fc4','#e0c839',
+  '#39b4e0','#e05c7b','#7b9cf9','#f97316','#06b6d4'
+];
+
+// Default nurses
+let nurses = [
+  {name:'E1', shift:'M', offset:0},
+  {name:'E2', shift:'M', offset:1},
+  {name:'E3', shift:'M', offset:2},
+  {name:'E4', shift:'M', offset:3},
+  {name:'E5', shift:'T', offset:4},
+  {name:'E6', shift:'T', offset:5},
+  {name:'E7', shift:'T', offset:6},
+  {name:'E8', shift:'T', offset:7},
+];
+
+/* ═══════════════════════════════════════
+   NURSE LIST UI
+═══════════════════════════════════════ */
+function renderNurseList() {
+  const list = document.getElementById('nurseList');
+  list.innerHTML = '';
+  nurses.forEach((n, i) => {
+    const row = document.createElement('div');
+    row.className = 'nurse-row';
+    const color = NURSE_COLORS[i % NURSE_COLORS.length];
+    row.innerHTML = `
+      <div class="nurse-color-dot" style="background:${color}"></div>
+      <input class="nurse-name-input" value="${n.name}" oninput="nurses[${i}].name=this.value" placeholder="Nombre">
+      <select class="nurse-shift-select" onchange="nurses[${i}].shift=this.value">
+        <option value="M" ${n.shift==='M'?'selected':''}>M</option>
+        <option value="T" ${n.shift==='T'?'selected':''}>T</option>
+      </select>
+      <input class="nurse-offset-input" type="number" value="${n.offset}" min="0"
+        title="Desfase en ciclo (días)" oninput="nurses[${i}].offset=+this.value">
+      <button class="nurse-remove" onclick="removeNurse(${i})">×</button>`;
+    list.appendChild(row);
+  });
+}
+
+function addNurse() {
+  const i = nurses.length;
+  nurses.push({name:`E${i+1}`, shift: i%2===0?'M':'T', offset: i});
+  renderNurseList();
+}
+function removeNurse(i) {
+  nurses.splice(i,1);
+  renderNurseList();
+}
+
+/* ═══════════════════════════════════════
+   CYCLE HINT UPDATE
+═══════════════════════════════════════ */
+function updateHint() {
+  const w = +document.getElementById('cfgWorkDays').value || 6;
+  const r = +document.getElementById('cfgRestDays').value || 2;
+  document.getElementById('hintCycle').textContent = w + r;
+  document.getElementById('hintRest').textContent = (30/(w+r)*r).toFixed(1);
+}
+document.getElementById('cfgWorkDays').addEventListener('input', updateHint);
+document.getElementById('cfgRestDays').addEventListener('input', updateHint);
+
+/* ═══════════════════════════════════════
+   SCHEDULE LOGIC
+═══════════════════════════════════════ */
+function getDaysInMonth(y, m) { return new Date(y, m+1, 0).getDate(); }
+function getDow(y, m, d) { let w = new Date(y,m,d).getDay(); return w===0?6:w-1; }
+
+function buildSchedule(offset, startShift, workDays, restDays) {
+  const cycleLen = workDays + restDays;
+  const out = [];
+  let cp = offset % cycleLen;
+  let bs = startShift;
+  // if we start in the rest zone, the next work block has already flipped
+  if (cp >= workDays) bs = bs==='M'?'T':'M';
+  while (out.length < 366) {
+    out.push(cp < workDays ? bs : 'D');
+    cp++;
+    if (cp === cycleLen) { cp = 0; bs = bs==='M'?'T':'M'; }
+  }
+  return out;
+}
+
+/* ═══════════════════════════════════════
+   GENERATE
+═══════════════════════════════════════ */
+function generate() {
+  const year       = +document.getElementById('cfgYear').value;
+  const mStart     = +document.getElementById('cfgMonthStart').value;
+  const mEnd       = +document.getElementById('cfgMonthEnd').value;
+  const nameM      = document.getElementById('cfgNameM').value || 'M';
+  const nameT      = document.getElementById('cfgNameT').value || 'T';
+  const startM     = document.getElementById('cfgStartM').value;
+  const endM       = document.getElementById('cfgEndM').value;
+  const startT     = document.getElementById('cfgStartT').value;
+  const endT       = document.getElementById('cfgEndT').value;
+  const nursesM    = +document.getElementById('cfgNursesM').value;
+  const nursesT    = +document.getElementById('cfgNursesT').value;
+  const workDays   = +document.getElementById('cfgWorkDays').value;
+  const restDays   = +document.getElementById('cfgRestDays').value;
+
+  if (!nurses.length) { alert('Agregá al menos una enfermera.'); return; }
+  if (mStart > mEnd)  { alert('El mes de inicio debe ser ≤ al mes de fin.'); return; }
+
+  // Build all schedules
+  const schedules = {};
+  nurses.forEach(n => {
+    schedules[n.name] = buildSchedule(n.offset, n.shift, workDays, restDays);
+  });
+
+  // Month start indices from Jan 1
+  const monthStart = [];
+  let acc = 0;
+  for (let m = 0; m < 12; m++) { monthStart[m] = acc; acc += getDaysInMonth(year, m); }
+
+  // ── Render ──
+  const area = document.getElementById('calArea');
+  area.innerHTML = '';
+
+  // Header
+  const calHdr = document.createElement('div');
+  calHdr.className = 'cal-header';
+  calHdr.innerHTML = `
+    <div class="cal-title">Planificación ${year}</div>
+    <div class="cal-legend">
+      <div class="leg-item"><div class="leg-box lb-m"></div>${nameM} ${startM}–${endM}</div>
+      <div class="leg-item"><div class="leg-box lb-t"></div>${nameT} ${startT}–${endT}</div>
+      <div class="leg-item"><div class="leg-box lb-d"></div>Descanso</div>
+    </div>`;
+  area.appendChild(calHdr);
+
+  // Coverage banner
+  let totalDays=0, covOk=0;
+  for (let mi=mStart; mi<=mEnd; mi++) {
+    const dim=getDaysInMonth(year,mi), si=monthStart[mi];
+    for(let d=0;d<dim;d++){
+      totalDays++;
+      let cM=0,cT=0;
+      nurses.forEach(n=>{
+        const s=schedules[n.name][si+d];
+        if(s==='M')cM++;else if(s==='T')cT++;
+      });
+      if(cM===nursesM&&cT===nursesT)covOk++;
+    }
+  }
+  const banner = document.createElement('div');
+  banner.className='cov-banner';
+  banner.innerHTML=`
+    <div class="cov-stat">
+      <div class="cov-stat-num" style="color:var(--m)">${nurses.length}</div>
+      <div class="cov-stat-lbl">Enfermeras</div>
+    </div>
+    <div class="cov-stat">
+      <div class="cov-stat-num">${nursesM}+${nursesT}</div>
+      <div class="cov-stat-lbl">Por turno M/T</div>
+    </div>
+    <div class="cov-stat">
+      <div class="cov-stat-num" style="color:var(--d-text)">${covOk}</div>
+      <div class="cov-stat-lbl">Días cobertura OK</div>
+    </div>
+    <div class="cov-stat">
+      <div class="cov-stat-num" style="color:${covOk<totalDays?'var(--t)':'var(--d-text)'}">${totalDays-covOk}</div>
+      <div class="cov-stat-lbl">Días con alerta</div>
+    </div>
+    <div class="cov-stat">
+      <div class="cov-stat-num">${workDays}+${restDays}</div>
+      <div class="cov-stat-lbl">Ciclo (días)</div>
+    </div>`;
+  area.appendChild(banner);
+
+  // Month blocks
+  const allSchedData = {}; // for annual stats
+  nurses.forEach(n => allSchedData[n.name] = {M:0,T:0,D:0});
+
+  for (let mi = mStart; mi <= mEnd; mi++) {
+    const dim = getDaysInMonth(year, mi);
+    const si  = monthStart[mi];
+
+    const block = document.createElement('div');
+    block.className = 'month-block';
+
+    // Month header
+    const mhdr = document.createElement('div');
+    mhdr.className = 'month-hdr';
+    let tM=0, tD=0;
+    nurses.forEach(n=>{for(let d=0;d<dim;d++){const s=schedules[n.name][si+d];if(s==='D')tD++;else tM++;}});
+    mhdr.innerHTML=`
+      <div class="month-name">${MONTHS_ES[mi]} ${year}</div>
+      <div class="month-meta">
+        <span style="color:var(--m)">${(tM/nurses.length).toFixed(1)} turnos/enf</span> &nbsp;·&nbsp;
+        <span style="color:var(--d-text)">${(tD/nurses.length).toFixed(1)} descansos/enf</span>
+      </div>`;
+    block.appendChild(mhdr);
+
+    // Table
+    const scroll = document.createElement('div');
+    scroll.className = 'tbl-scroll';
+    const table = document.createElement('table');
+    table.className = 'cal-tbl';
+
+    let cg = `<colgroup><col class="col-nurse">`;
+    for(let d=0;d<dim;d++) cg+=`<col class="col-day">`;
+    table.innerHTML = cg + `</colgroup>`;
+
+    const thead = document.createElement('thead');
+    let r1=`<tr class="row-num"><th class="nurse-th">ENF</th>`;
+    let r2=`<tr class="row-dow"><th class="nurse-th"></th>`;
+    for(let d=1;d<=dim;d++){
+      const dow=getDow(year,mi,d), we=dow>=5;
+      r1+=`<th class="${we?'we-hdr':''}">${d}</th>`;
+      r2+=`<th class="${we?'we-hdr':''}">${DAYS_ES[dow]}</th>`;
+    }
+    thead.innerHTML=r1+'</tr>'+r2+'</tr>';
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    const mCounts={};
+    nurses.forEach(n=>mCounts[n.name]={M:0,T:0,D:0});
+
+    nurses.forEach((n,ni)=>{
+      const color = NURSE_COLORS[ni%NURSE_COLORS.length];
+      const tr=document.createElement('tr');
+      let html=`<td class="cell-nurse" style="border-left:3px solid ${color}">${n.name}</td>`;
+      for(let d=0;d<dim;d++){
+        const s=schedules[n.name][si+d];
+        mCounts[n.name][s]++;
+        allSchedData[n.name][s]++;
+        const dow=getDow(year,mi,d+1);
+        const we=dow>=5?' we-cell':'';
+        const lbl = s==='M'?nameM.substring(0,1):s==='T'?nameT.substring(0,1):'D';
+        html+=`<td class="cell-shift s-${s}${we}">${lbl}</td>`;
+      }
+      tr.innerHTML=html;
+      tbody.appendChild(tr);
+    });
+
+    // Coverage row
+    const covTr=document.createElement('tr');
+    covTr.className='row-cov';
+    let covH=`<td class="cell-nurse">COB</td>`;
+    for(let d=0;d<dim;d++){
+      const idx=si+d; let cM=0,cT=0;
+      nurses.forEach(n=>{if(schedules[n.name][idx]==='M')cM++;else if(schedules[n.name][idx]==='T')cT++;});
+      const ok=cM===nursesM&&cT===nursesT;
+      const cls=ok?'cov-ok':(cM+cT>=(nursesM+nursesT-1)?'cov-warn':'cov-err');
+      const dow=getDow(year,mi,d+1); const we=dow>=5?' we-cell':'';
+      covH+=`<td class="${cls}${we}">${cM}/${cT}</td>`;
+    }
+    covTr.innerHTML=covH;
+    tbody.appendChild(covTr);
+    table.appendChild(tbody);
+    scroll.appendChild(table);
+    block.appendChild(scroll);
+
+    // Footer
+    const foot=document.createElement('div');
+    foot.className='month-footer';
+    const avgM=(nurses.reduce((s,n)=>s+mCounts[n.name].M,0)/nurses.length).toFixed(1);
+    const avgT=(nurses.reduce((s,n)=>s+mCounts[n.name].T,0)/nurses.length).toFixed(1);
+    const avgD=(nurses.reduce((s,n)=>s+mCounts[n.name].D,0)/nurses.length).toFixed(1);
+    foot.innerHTML=`
+      <span class="sum-m">☀ ${avgM} ${nameM.toLowerCase()}/enf</span>
+      <span class="sum-t">☽ ${avgT} ${nameT.toLowerCase()}/enf</span>
+      <span class="sum-d">◇ ${avgD} descansos/enf</span>`;
+    block.appendChild(foot);
+    area.appendChild(block);
+  }
+
+  // Annual stats
+  const annualWrap=document.createElement('div');
+  annualWrap.className='annual-wrap';
+  annualWrap.innerHTML=`<div class="annual-title">Resumen por Enfermera · ${MONTHS_ES[mStart]}–${MONTHS_ES[mEnd]} ${year}</div>`;
+  const grid=document.createElement('div');
+  grid.className='annual-grid';
+  nurses.forEach((n,ni)=>{
+    const tot=allSchedData[n.name];
+    const color=NURSE_COLORS[ni%NURSE_COLORS.length];
+    const div=document.createElement('div');
+    div.className='nurse-card';
+    div.innerHTML=`
+      <div class="nc-dot" style="background:${color}"></div>
+      <div class="nc-name">${n.name}</div>
+      <div class="nc-row">${nameM}: <span class="v-m">${tot.M}</span></div>
+      <div class="nc-row">${nameT}: <span class="v-t">${tot.T}</span></div>
+      <div class="nc-row">Descanso: <span class="v-d">${tot.D}</span></div>
+      <div class="nc-row">Trabajados: <span>${tot.M+tot.T}</span></div>`;
+    grid.appendChild(div);
+  });
+  annualWrap.appendChild(grid);
+  area.appendChild(annualWrap);
+}
+
+/* ═══════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════ */
+function exportHTML() {
+  const content = document.getElementById('calArea').innerHTML;
+  if(!content || content.includes('empty-state')) { alert('Generá primero la planificación.'); return; }
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<title>Planificación de Turnos</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f9;--surface:#fff;--border:#dde3ec;--border-l:#edf0f5;--m:#1a7abf;--m-bg:rgba(26,122,191,0.11);--t:#c2410c;--t-bg:rgba(194,65,12,0.11);--d-bg:#e8faf0;--d-text:#15803d;--text:#1a2035;--muted:#64748b;--we-bg:#f0f4f8;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Mono',monospace;background:var(--bg);color:var(--text);padding:2rem;}
+${document.querySelector('style').textContent}
+</style></head><body>${content}</body></html>`;
+  const a=document.createElement('a');
+  a.href='data:text/html;charset=utf-8,'+encodeURIComponent(html);
+  a.download='planificacion_turnos.html';
+  a.click();
+}
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+renderNurseList();
+updateHint();
+// Auto-generate on load
+generate();
+</script>
+</body>
+</html>
